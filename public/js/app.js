@@ -3197,7 +3197,8 @@ function paintPlayerAdmin(ov, ev, su) {
       b.className = 'btn btn-small grow ' + ((Number(b.dataset.level) || null) === now ? 'btn-exec' : 'btn-ghost'));
   };
   $$('#pa-level [data-level]', ov).forEach(b => b.addEventListener('click', async () => {
-    await setPlayerLevel({ deviceId: su.deviceId, name: su.name }, Number(b.dataset.level) || null);
+    await setPlayerLevel({ deviceId: su.deviceId, name: su.name, email: su.email || '' },
+                         Number(b.dataset.level) || null);
     paintLevel();
   }));
   paintLevel();
@@ -3556,9 +3557,43 @@ function allPlayers() {
  * and anything below it; execs can still place them anywhere by hand, which
  * is how somebody moves up.
  */
+/*
+ * The record the rest of the app will read this person out of.
+ *
+ * A grade or a pass was written to state.players[deviceId] — the device a
+ * sign-up was made on — while every read goes through playerByIdentity,
+ * which matches on email. Those are the same record only when the person
+ * registered on that device and has exactly one record. Eighteen of the
+ * club's emails have two, so an exec would tap a level, the write would
+ * land on the empty duplicate, and the button would snap straight back as
+ * the sheet re-read the other one. That is the "it glitches when I set
+ * someone's level" an exec reported.
+ *
+ * Grading somebody a player had brought as a friend never stuck at all:
+ * no record exists for that device, so the write created a fresh one with
+ * no email on it, and nothing could find it again.
+ *
+ * So a write goes to whichever record identity resolves to, and carries
+ * the email, so a record created here can be looked up afterwards.
+ */
+function playerWriteTarget(who) {
+  const rec = playerRecord(who);
+  const email = String(rec?.email || who.email || '').trim();
+  return {
+    deviceId: rec?.deviceId || who.deviceId,
+    name: rec?.name || who.name,
+    ...(email ? { email } : {}),
+  };
+}
+
+/* Their spots held by a pass, read from the record a write would go to. */
+function heldListsOf(who) {
+  return passLists(playerRecord(who) || who);
+}
+
 async function setPlayerLevel(player, rank) {
   if (playerLevel(player) === (rank || null)) return;
-  await store.savePlayer({ deviceId: player.deviceId, name: player.name, level: rank || null });
+  await store.savePlayer({ ...playerWriteTarget(player), level: rank || null });
   const l = rank ? levelByRank(rank) : null;
   logAction('level', l ? t('logLevel', { name: player.name, level: l.label })
                        : t('logLevelCleared', { name: player.name }));
@@ -3568,11 +3603,10 @@ async function setPlayerLevel(player, rank) {
 /* Set/clear a player's Battle Pass (execs only; volleyball season pass). */
 async function setBattlePass(player, type, lists = null, until = undefined) {
   await store.savePlayer({
-    deviceId: player.deviceId,
-    name: player.name,
+    ...playerWriteTarget(player),
     battlePass: type || null,
     // Clearing the pass clears the standing reservation with it.
-    passLists: type ? (lists || passLists(player)) : [],
+    passLists: type ? (lists || heldListsOf(player)) : [],
     // The season it was bought for. A pass with no end date holds spots
     // for ever, which is how a fall pass kept seating people in May.
     ...(until === undefined ? {} : { passUntil: type ? (until || null) : null }),
@@ -3593,7 +3627,9 @@ async function setBattlePass(player, type, lists = null, until = undefined) {
  */
 function openPassModal(player, onDone) {
   const ev = state.events.find(e => !isPastEvent(e) && e.status === 'open') || state.events[0];
-  const chosen = passLists(state.players[player.deviceId] || player).slice();
+  // From the record a save would write to, or the sheet opens with the
+  // wrong boxes ticked and saving quietly drops the spots they hold.
+  const chosen = heldListsOf(player).slice();
   const has = (l) => chosen.some(c => c.sport === l.sport && c.sessionId === l.sessionId && c.label === l.label);
   let type = player.battlePass || null;
   let level = playerLevel(player);
@@ -4183,7 +4219,7 @@ async function runAutoMatch() {
       const who = nameHits((pay.sender || '') + ' ' + (pay.message || ''), allPlayers());
       const top = who.length === 1 ? who[0].person : null;
       if (top && !top.deviceId.startsWith('name:')) {
-        await setBattlePass(top, pass, passLists(state.players[top.deviceId]),
+        await setBattlePass(top, pass, heldListsOf(top),
                             state.settings.seasonEnd || '');
         await store.updatePayment(pay.id, {
           matched: true, matchedTo: top.name, auto: true,
@@ -4495,7 +4531,7 @@ function paintSummary(ov, ev) {
       const type = passPurchase(pay, state.settings);
       // Whatever spots they already hold are kept; an exec sets them from
       // the player's PASS button if this is a new one.
-      await setBattlePass(who, type, passLists(state.players[who.deviceId] || who),
+      await setBattlePass(who, type, heldListsOf(who),
                           state.settings.seasonEnd || '');
       await store.updatePayment(pay.id, {
         matched: true, matchedTo: who.name, kind: 'pass', matchedAt: Date.now(),
