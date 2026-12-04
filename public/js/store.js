@@ -48,7 +48,9 @@ export const DEFAULT_SETTINGS = {
    * the Firebase console first, or the buttons have nothing to talk to.
    */
   signInMode: 'off',
-  seasonEnd: '2026-12-26',
+  // The gym contract runs to the end of May. A live club keeps its own value
+  // in config; this is the fallback, and the date the demo season runs to.
+  seasonEnd: '2027-05-29',
   lateFeeNote: '+5$ late fee if payment is made after the event',
   lateFeeAmount: 5,
   cancelLockHours: 24,

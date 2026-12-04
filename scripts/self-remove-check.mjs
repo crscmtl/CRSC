@@ -19,10 +19,12 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 const KEY = 'crsc-demo-v7';
 const ME = 'dMe';
 
-// Never today: on a Saturday the cancellation lock is already on, which
-// would hide the very button this check is about.
+// The Saturday AFTER next, so the event is always at least 8 days out.
+// "Not today" was not far enough: the cancellation lock reaches back 24
+// hours from the 17:00 start, so a run on the Friday evening before the
+// next Saturday found the button correctly hidden and called it a bug.
 const d = new Date();
-d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7));
+d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7) + 7);
 const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 const DATE = iso(d);
 const TODAY = iso(new Date());
@@ -42,7 +44,12 @@ const lists = [
 ];
 
 const fixture = {
-  settings: {}, removals: [], payments: [], log: [], refunds: [], players: {},
+  // A wide sign-up window, so the Saturday under test is open however far
+  // out it falls. Without it the check is squeezed between two moving
+  // walls — the 24h cancellation lock below it and the 6-day sign-up
+  // window above it — and passes or fails on the day of the week it runs.
+  settings: { signupOpenDaysBefore: 30 },
+  removals: [], payments: [], log: [], refunds: [], players: {},
   events: [
     { id: 'ev', title: 'S', date: DATE, status: 'open', location: 'X',
       sessions, lists, bundles: [], createdAt: 1 },
