@@ -325,6 +325,7 @@ const STRINGS = {
   heldSpotNote: ['Pick one list for a 2H pass, or one per time slot for 4H. If they cannot come, remove their name for that week — it will not come back.', 'Choisissez une liste pour la passe 2H, ou une par plage horaire pour la 4H. En cas d\u2019absence, retirez leur nom pour cette semaine — il ne reviendra pas.'],
   setPass: ['Set season pass', 'Définir la passe'],
   passSetTo: ['Season pass · {type}', 'Passe de saison · {type}'],
+  passRanOut: ['Season pass · {type} ran out {date}', 'Passe de saison · {type} échue le {date}'],
   passSeated: ['{n} held spot(s) added for pass holders', '{n} place(s) réservée(s) ajoutée(s)'],
   passAutoToast: ['{name} got the {type} season pass automatically', '{name} a reçu la passe {type} automatiquement'],
   heldChip: ['HELD', 'RÉSERVÉ'],

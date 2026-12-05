@@ -3097,8 +3097,8 @@ function paintPlayerAdmin(ov, ev, su) {
           ${LEVELS.map(l => `<button class="btn btn-small grow" data-level="${l.rank}" title="${esc(l.label)}">${esc(l.short)}</button>`).join('')}
         </div>
         <label class="field-label">${esc(t('battlePassLbl'))}</label>
-        <button class="btn btn-small wide ${playerPass(su) ? 'btn-exec' : 'btn-ghost'}" id="pa-pass">
-          ${esc(playerPass(su) ? t('passSetTo', { type: playerPass(su).toUpperCase() }) : t('setPass'))}
+        <button class="btn btn-small wide ${playerPass(su, todayStr()) ? 'btn-exec' : 'btn-ghost'}" id="pa-pass">
+          ${esc(passButtonLabel(su))}
         </button>` : ''}
       <label class="field-label">${esc(t('moveTo'))}</label>
       <select class="input" id="pa-move">${listsOptions}</select>
@@ -3589,6 +3589,31 @@ function playerWriteTarget(who) {
 /* Their spots held by a pass, read from the record a write would go to. */
 function heldListsOf(who) {
   return passLists(playerRecord(who) || who);
+}
+
+/*
+ * What an exec reads on the pass button.
+ *
+ * Every list already honours a pass only up to the date it was bought
+ * for, so a fall pass stops holding spots and stops covering the fee the
+ * moment the new season starts. This button was the one place that did
+ * not ask: it read the pass with no date, so in January a pass that had
+ * run out in December still looked live, and an exec could not tell who
+ * had actually paid for the new season.
+ *
+ * A pass that has run out now says so, and says when, so the slate reads
+ * as clean without anybody having to delete last season's record — which
+ * would take the coverage off every night it already paid for.
+ */
+function passButtonLabel(who) {
+  const held = playerPass(who);
+  if (!held) return t('setPass');
+  if (playerPass(who, todayStr())) return t('passSetTo', { type: String(held).toUpperCase() });
+  const until = playerRecord(who)?.passUntil;
+  return t('passRanOut', {
+    type: String(held).toUpperCase(),
+    date: until ? fmtDateShort(until) : '',
+  });
 }
 
 async function setPlayerLevel(player, rank) {
