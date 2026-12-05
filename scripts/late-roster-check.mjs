@@ -37,10 +37,13 @@ const fixture = {
 /* Serve the real store.js, with the demo backend made slow the way the
  * network is slow. Nothing else about it changes. */
 const src = readFileSync(new URL('../public/js/store.js', import.meta.url), 'utf8');
-const before = `    async init(cb) { onChange = cb; onChange(state); },
-    watchEvent() {},`;
+// Anchored after the demo store's own watchEvent rather than on top of
+// it: a later key in an object literal wins, so these two override the
+// real ones without having to match their text.
+const before = `    unwatchEvent() {},`;
 if (!src.includes(before)) { console.error('store.js no longer looks like this — update the patch'); process.exit(2); }
-const after = `    async init(cb) {
+const after = `    unwatchEvent() {},
+    async init(cb) {
       const delivered = new Set();
       const visible = () => {
         const sig = {};

@@ -1883,12 +1883,15 @@ function myGamesHtml() {
     </div>`;
 }
 
-function weekRecordCard(ev) {
+function weekRecordCard(ev, pending = true) {
   if (!signupsLoaded(ev.id)) {
+    // "Loading" is only true of the weeks actually on their way. An older
+    // one is waiting to be asked for, and saying so is the difference
+    // between a screen that is working and one that looks stuck.
     return `
     <a class="record-row" href="#/event/${esc(ev.id)}">
       <span class="record-date">${esc(fmtDateShort(ev.date))}</span>
-      <span class="grow hint">${esc(t('loadingWeek'))}</span>
+      <span class="grow hint">${esc(pending ? t('loadingWeek') : t('weekNotLoaded'))}</span>
     </a>`;
   }
   const people = personTotals(ev);
@@ -1936,6 +1939,11 @@ function openContactModal(reason = '') {
   return ov;
 }
 
+/* How many finished Saturdays the exec home screen totals without being
+ * asked. Six is about a month and a half, which is as far back as
+ * anybody reads at a glance; the rest are one tap away. */
+const RECENT_WEEKS = 6;
+
 function renderHome() {
   const exec = isExec();
   const s = state.settings;
@@ -1944,12 +1952,26 @@ function renderHome() {
   const past = state.events.filter(isPastEvent).sort((a, b) => (a.date < b.date ? 1 : -1));
   // Scheduled weeks have no sign-ups yet, so there is nothing to watch.
   upcoming.filter(e => !isScheduled(e)).forEach(e => store.watchEvent(e.id));
+  /*
+   * What an exec's home screen loads, and what it leaves alone.
+   *
+   * This used to open a listener on every past Saturday's sign-ups plus
+   * four whole collections, on every single load. In December that was
+   * about 1,200 documents; by the end of May, with the winter season in
+   * the calendar, it would have been nearer 3,500 — for a screen that
+   * shows a row of totals per night and a refund count.
+   *
+   * Nothing below changes what an exec can see. The season ledger and the
+   * season export already call loadWholeSeason() before they read, the
+   * players list and the payments screen start the watchers they need,
+   * and the history sheet starts its own. Only the eager loading goes.
+   */
+  const recent = past.slice(0, RECENT_WEEKS);     // past is newest first
   if (exec) {
-    past.forEach(e => store.watchEvent(e.id));
-    store.watchPlayers();
-    store.watchPayments();
-    store.watchRemovals();
-    store.watchLog();
+    // The weeks an exec actually glances at. Older ones load on request,
+    // and anything that totals the season loads all of them first.
+    recent.forEach(e => store.watchEvent(e.id));
+    // The refund count is on this screen, so this one has to be live.
     store.watchRefunds();
   }
 
@@ -2007,7 +2029,8 @@ function renderHome() {
           <button class="btn btn-ghost" id="btn-settings">${esc(t('clubSettings'))}</button>
           ${store.mode === 'demo' ? `<button class="btn btn-ghost" id="btn-reset-demo">${esc(t('resetDemo'))}</button>` : ''}
         </div>
-        ${past.length ? `<h3 class="section-sub">${esc(t('weekRecord'))}</h3><div class="card record-card">${past.map(weekRecordCard).join('')}</div>
+        ${past.length ? `<h3 class="section-sub">${esc(t('weekRecord'))}</h3><div class="card record-card">${past.map((e, i) => weekRecordCard(e, i < RECENT_WEEKS)).join('')}</div>
+          ${past.length > recent.length ? `<button class="btn btn-ghost wide" id="btn-load-weeks">${esc(t('loadEarlierWeeks', { n: past.length - recent.length }))}</button>` : ''}
           <button class="btn btn-ghost wide" id="btn-season-csv">${esc(t('exportSeason'))}</button>
           <p class="hint">${esc(t('archiveNote'))}</p>` : ''}
       </div>` : ''}
@@ -2030,6 +2053,11 @@ function renderHome() {
   $('#btn-new-event')?.addEventListener('click', () => openEventEditor(null));
   $('#btn-season')?.addEventListener('click', openSeason);
   $('#btn-players')?.addEventListener('click', openPlayersModal);
+  $('#btn-load-weeks')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    await loadWholeSeason();
+    render();
+  });
   $('#btn-ledger')?.addEventListener('click', async () => { await loadWholeSeason(); openLedgerModal(); });
   $('#btn-season-csv')?.addEventListener('click', async () => { await loadWholeSeason(); exportSeasonCsv(); });
   $('#btn-settings')?.addEventListener('click', openSettingsModal);
@@ -3411,6 +3439,9 @@ function exportSeasonCsv() {
  * past week first and give the snapshots a moment to land.
  */
 async function loadWholeSeason() {
+  // The season export lists who took their name off, so the trail has to
+  // be here too. It is no longer loaded just by opening the app.
+  store.watchRemovals();
   const missing = state.events.filter(e => !signupsLoaded(e.id));
   if (!missing.length) return;
   missing.forEach(e => store.watchEvent(e.id));
@@ -4000,6 +4031,10 @@ function openLogModal() {
 }
 
 function openPlayersModal() {
+  // The directory counts people who have been removed from a list as well
+  // as people on one, so it needs the removal trail. Started here rather
+  // than on the home screen, which never shows it.
+  store.watchRemovals();
   const ov = openModal(`
     <div class="modal-body">
       <h2 id="pl-title"></h2>

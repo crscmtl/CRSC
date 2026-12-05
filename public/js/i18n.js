@@ -417,6 +417,8 @@ const STRINGS = {
   photoNotCarried: ['Your photo stays on the device it was added on.', 'Votre photo reste sur l\'appareil o\u00f9 elle a \u00e9t\u00e9 ajout\u00e9e.'],
 
   /* removal log (proof trail) */
+  weekNotLoaded: ['tap to open', 'toucher pour ouvrir'],
+  loadEarlierWeeks: ['Load the {n} earlier weeks', 'Charger les {n} semaines précédentes'],
   removalsTitle: ['Removed their name ({n})', 'Se sont retirés ({n})'],
   removedBySelf: ['removed by player', 'retiré par le joueur'],
   removedByExec: ['removed by exec', 'retiré par un exec'],

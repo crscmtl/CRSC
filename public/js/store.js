@@ -408,8 +408,28 @@ function createDemoStore() {
   state.removals = state.removals || [];
   let onChange = () => {};
 
+  /*
+   * Live, a night's sign-ups arrive only once something watches that
+   * event, so a screen that reads a week nobody asked for shows nothing.
+   * In demo every night sits in localStorage from the start, so that
+   * difference is invisible and a screen can quietly depend on data it
+   * never requested.
+   *
+   * A fixture that sets __lazySignups gets the live shape: nothing is
+   * readable until watchEvent asks for it. Off by default, so every
+   * other check sees exactly what it saw before.
+   */
+  const lazy = !!state.settings.__lazySignups;
+  const allSignups = state.signups || {};
+  if (lazy) state.signups = {};
+
   function persist() {
-    try { localStorage.setItem(DEMO_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    try {
+      // The nights nobody has asked for are still the demo's data; they
+      // are only hidden from the app, not thrown away.
+      const keep = lazy ? { ...state, signups: { ...allSignups, ...state.signups } } : state;
+      localStorage.setItem(DEMO_KEY, JSON.stringify(keep));
+    } catch (e) { /* ignore */ }
     onChange(state);
   }
 
@@ -417,7 +437,13 @@ function createDemoStore() {
     mode: 'demo',
     firebaseApp: null,
     async init(cb) { onChange = cb; onChange(state); },
-    watchEvent() {},
+    watchEvent(eventId) {
+      if (!lazy || state.signups[eventId]) return;
+      if (!allSignups[eventId]) allSignups[eventId] = [];
+      // The same array, so a sign-up added here is added to the night.
+      state.signups[eventId] = allSignups[eventId];
+      persist();
+    },
     unwatchEvent() {},
     async saveSettings(patch) {
       state.settings = { ...state.settings, ...patch };
